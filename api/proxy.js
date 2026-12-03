@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   // Only permit the official Geometry Dash API.
   if (
     destination.hostname !== "www.boomlings.com" ||
-    destination.protocol !== "http:" ||
+    destination.protocol !== "https:" ||
     !destination.pathname.startsWith("/database/")
   ) {
     return res.status(403).send("Destination not allowed");

@@ -1,10 +1,4 @@
 
-module.exports.config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
 module.exports = async function handler(req, res) {
   const origin = req.headers.origin || "*";
 
@@ -37,6 +31,14 @@ module.exports = async function handler(req, res) {
 
   // Only permit the official Geometry Dash API.
   const target = new URL(req.query.url);
+
+};
+
+module.exports.config = {
+  api: {
+    bodyParser: false,
+  },
+};
 
 const isBoomlings =
   target.hostname === "www.boomlings.com" &&

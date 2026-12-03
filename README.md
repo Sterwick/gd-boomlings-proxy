@@ -1,6 +1,6 @@
 # gd-boomlings-proxy
 
-https://elisgdport.surge.sh
+https://elisgdwebport.surge.sh
 
 custom vercel proxy for bogs port, goonlings was blocking http from workers.dev
 

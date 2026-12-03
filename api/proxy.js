@@ -99,7 +99,7 @@ module.exports = async function handler(req, res) {
         [
           "www.newgrounds.com",
           "audio.ngfiles.com",
-          "uploads.ungrounded.net"
+          "audio-download.ngfiles.com"
         ].includes(redirected.hostname);
 
       if (!allowedRedirect) {

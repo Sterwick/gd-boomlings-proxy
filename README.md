@@ -1,5 +1,7 @@
 # gd-boomlings-proxy
 
+https://elisgdport.surge.sh
+
 custom vercel proxy for bogs port, goonlings was blocking http from workers.dev
 
 the proxy routes goonlings assets to the browser on vercel instead of the normal cloudflare workers.dev because goonlings blocked packets sent to workers.

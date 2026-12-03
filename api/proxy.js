@@ -36,14 +36,29 @@ export default async function handler(req, res) {
   }
 
   // Only permit the official Geometry Dash API.
-  if (
-    destination.hostname !== "www.boomlings.com" ||
-    destination.protocol !== "https:" ||
-    !destination.pathname.startsWith("/database/")
-  ) {
-    return res.status(403).send("Destination not allowed");
-  }
+  const target = new URL(req.query.url);
 
+const isBoomlings =
+  target.hostname === "www.boomlings.com" &&
+  target.pathname.startsWith("/database/");
+
+const isNewgrounds =
+  target.hostname === "www.newgrounds.com" &&
+  target.pathname.startsWith("/audio/download/");
+
+if (
+  target.protocol !== "https:" ||
+  target.port !== "" ||
+  target.username ||
+  target.password ||
+  (!isBoomlings && !isNewgrounds)
+) {
+  return res.status(403).send("Destination not allowed");
+}
+
+if (isNewgrounds && req.method !== "GET") {
+  return res.status(405).send("Method not allowed");
+}
   try {
     const headers = {
       "User-Agent": "",

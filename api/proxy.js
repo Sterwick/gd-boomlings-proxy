@@ -1,11 +1,11 @@
 
-export const config = {
+module.exports.config = {
   api: {
-    bodyParser: false
-  }
+    bodyParser: false,
+  },
 };
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const origin = req.headers.origin || "*";
 
   res.setHeader("Access-Control-Allow-Origin", "*");

@@ -2,7 +2,14 @@
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Range"
+  );
+  res.setHeader(
+    "Access-Control-Expose-Headers",
+    "Content-Length, Content-Range, Accept-Ranges"
+  );
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method === "OPTIONS") {
@@ -27,6 +34,25 @@ module.exports = async function handler(req, res) {
     return res.status(400).send("Invalid URL");
   }
 
+  const audioHosts = [
+    "audio.ngfiles.com",
+    "audio-download.ngfiles.com",
+    "geometrydashcontent.b-cdn.com",
+    "geometrydashcontent.b-cdn.net"
+  ];
+
+  // Upgrade known Geometry Dash hosts from HTTP to HTTPS.
+  if (
+    destination.protocol === "http:" &&
+    (
+      destination.hostname === "www.boomlings.com" ||
+      destination.hostname === "www.newgrounds.com" ||
+      audioHosts.includes(destination.hostname)
+    )
+  ) {
+    destination.protocol = "https:";
+  }
+
   const isBoomlings =
     destination.hostname === "www.boomlings.com" &&
     destination.pathname.startsWith("/database/");
@@ -35,29 +61,132 @@ module.exports = async function handler(req, res) {
     destination.hostname === "www.newgrounds.com" &&
     destination.pathname.startsWith("/audio/download/");
 
+  const isDirectAudio =
+    audioHosts.includes(destination.hostname) &&
+    /\.mp3$/i.test(destination.pathname);
+
   if (
     destination.protocol !== "https:" ||
     destination.port !== "" ||
     destination.username ||
     destination.password ||
-    (!isBoomlings && !isNewgrounds)
+    (!isBoomlings && !isNewgrounds && !isDirectAudio)
   ) {
     return res.status(403).send("Destination not allowed");
   }
 
-  if (isNewgrounds && req.method !== "GET") {
+  if ((isNewgrounds || isDirectAudio) && req.method !== "GET") {
     return res.status(405).send("Method not allowed");
   }
 
   try {
-    // Preserve the original Boomlings request headers.
-    const headers = isBoomlings
-      ? { "User-Agent": "" }
-      : { "User-Agent": "Mozilla/5.0" };
+    // Fetch audio while checking every redirect destination.
+    async function fetchAudio(startUrl) {
+      let current = new URL(startUrl);
+
+      for (let i = 0; i < 6; i++) {
+        const validHost =
+          audioHosts.includes(current.hostname) &&
+          /\.mp3$/i.test(current.pathname);
+
+        const validNewgrounds =
+          current.hostname === "www.newgrounds.com" &&
+          current.pathname.startsWith("/audio/download/");
+
+        if (
+          current.protocol !== "https:" ||
+          current.port !== "" ||
+          current.username ||
+          current.password ||
+          (!validHost && !validNewgrounds)
+        ) {
+          throw new Error("Audio redirect destination not allowed");
+        }
+
+        const headers = {
+          "User-Agent": "Mozilla/5.0"
+        };
+
+        // Forward browser audio range requests.
+        if (req.headers.range) {
+          headers.Range = req.headers.range;
+        }
+
+        const response = await fetch(current.href, {
+          method: "GET",
+          headers,
+          redirect: "manual"
+        });
+
+        if (
+          response.status >= 300 &&
+          response.status < 400
+        ) {
+          const location = response.headers.get("location");
+
+          if (!location) {
+            return response;
+          }
+
+          current = new URL(location, current);
+
+          if (current.protocol === "http:") {
+            current.protocol = "https:";
+          }
+
+          continue;
+        }
+
+        return response;
+      }
+
+      throw new Error("Too many audio redirects");
+    }
+
+    // Newgrounds download page: follow its redirect to the MP3.
+    if (isNewgrounds || isDirectAudio) {
+      const audio = await fetchAudio(destination.href);
+
+      const audioBuffer = Buffer.from(
+        await audio.arrayBuffer()
+      );
+
+      res.setHeader(
+        "Content-Type",
+        audio.headers.get("content-type") ||
+        "audio/mpeg"
+      );
+
+      res.setHeader(
+        "Content-Length",
+        audioBuffer.length
+      );
+
+      const contentRange =
+        audio.headers.get("content-range");
+
+      if (contentRange) {
+        res.setHeader("Content-Range", contentRange);
+      }
+
+      const acceptRanges =
+        audio.headers.get("accept-ranges");
+
+      if (acceptRanges) {
+        res.setHeader("Accept-Ranges", acceptRanges);
+      }
+
+      return res.status(audio.status).send(audioBuffer);
+    }
+
+    // Boomlings database request.
+    const headers = {
+      "User-Agent": ""
+    };
 
     const contentType = req.headers["content-type"];
 
-    if (contentType && isBoomlings) {
+    if (contentType) {
       headers["Content-Type"] = contentType;
     }
 
@@ -80,51 +209,6 @@ module.exports = async function handler(req, res) {
       redirect: "manual"
     });
 
-    // Handle Newgrounds redirects separately.
-    if (
-      isNewgrounds &&
-      upstream.status >= 300 &&
-      upstream.status < 400
-    ) {
-      const location = upstream.headers.get("location");
-
-      if (!location) {
-        return res.status(upstream.status).end();
-      }
-
-      const redirected = new URL(location, destination);
-
-      const allowedRedirect =
-        redirected.protocol === "https:" &&
-        [
-          "www.newgrounds.com",
-          "audio.ngfiles.com",
-          "audio-download.ngfiles.com",
-          "geometrydashcontent.b-cdn.net"
-        ].includes(redirected.hostname);
-
-      if (!allowedRedirect) {
-        return res.status(403).send("Audio redirect destination not allowed");
-      }
-
-      const audio = await fetch(redirected.href, {
-        method: "GET",
-        headers: {
-          "User-Agent": "Mozilla/5.0"
-        },
-        redirect: "follow"
-      });
-
-      res.setHeader(
-        "Content-Type",
-        audio.headers.get("content-type") || "application/octet-stream"
-      );
-
-      const audioBuffer = Buffer.from(await audio.arrayBuffer());
-
-      return res.status(audio.status).send(audioBuffer);
-    }
-
     const responseBody = Buffer.from(
       await upstream.arrayBuffer()
     );
@@ -139,7 +223,7 @@ module.exports = async function handler(req, res) {
 
   } catch (error) {
     console.error("Proxy error:", error);
-    return res.status(502).send("Upstream request failed");
+    return res.status(502).send(error.message || "Upstream request failed");
   }
 };
 

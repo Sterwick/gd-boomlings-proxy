@@ -99,7 +99,7 @@ module.exports = async function handler(req, res) {
         [
           "www.newgrounds.com",
           "audio.ngfiles.com",
-          "audio-download.ngfiles.com"
+          "audio-download.ngfiles.com",
           "geometrydashcontent.b-cdn.com"
         ].includes(redirected.hostname);
 

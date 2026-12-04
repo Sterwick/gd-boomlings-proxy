@@ -100,7 +100,7 @@ module.exports = async function handler(req, res) {
           "www.newgrounds.com",
           "audio.ngfiles.com",
           "audio-download.ngfiles.com",
-          "geometrydashcontent.b-cdn.com"
+          "geometrydashcontent.b-cdn.net"
         ].includes(redirected.hostname);
 
       if (!allowedRedirect) {

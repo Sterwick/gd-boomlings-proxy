@@ -126,8 +126,10 @@ async function sendFetchResponse(res, response, route) {
   return res.status(response.status).send(bytes);
 }
 
-async function fetchBoomlings(destination, method, body, contentType) {
-  const headers = { 'User-Agent': '', 'Accept': '*/*' };
+async function fetchBoomlings(destination, method, body, contentType, userAgent) {
+  // Preserve the browser's User-Agent instead of sending an empty header.
+  // Some upstream services reject or treat empty User-Agent requests differently.
+  const headers = { 'User-Agent': userAgent || 'Mozilla/5.0', 'Accept': '*/*' };
   if (contentType) headers['Content-Type'] = contentType;
   return fetchWithTimeout(destination.href, {
     method,
@@ -212,7 +214,13 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      const direct = await fetchBoomlings(destination, req.method, body, contentType);
+      const direct = await fetchBoomlings(
+        destination,
+        req.method,
+        body,
+        contentType,
+        req.headers['user-agent']
+      );
       return sendFetchResponse(res, direct, sensitive ? 'vercel-account' : (relayUrl ? 'vercel-fallback' : 'vercel-direct'));
     }
 

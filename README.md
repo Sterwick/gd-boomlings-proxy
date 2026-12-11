@@ -3,7 +3,7 @@ ELIS GD WEBPORT — VERCEL PROXY DEPLOYMENT
 
 This is a Vercel-compatible replacement for the existing /api/proxy endpoint.
 It keeps the same public request format:
-  https://YOUR-VERCEL-DOMAIN/api/proxy?url=<URL-encoded-target>
+  https://gd-boomlings-proxy/api/proxy?url=<URL-encoded-target>
 
 FILES
 -----
@@ -11,7 +11,6 @@ api/proxy.js   Vercel serverless function (the deployable endpoint)
 proxy.js       Same function as a standalone copy for convenience
 vercel.json    Function runtime settings
 package.json  Node.js runtime declaration
-.env.example  Optional environment-variable template
 
 ROUTING
 -------
